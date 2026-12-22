@@ -1,0 +1,6 @@
+{
+  "name": "Ludo Royale",
+  "description": "Online multiplayer Ludo board game with smooth token animations, 3D dice rolls, private rooms, and smart AI bots.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

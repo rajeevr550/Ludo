@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">Ludo Royale</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="tagline">Classic royal Ludo with live online multiplayer</string>
+    <string name="mode_online">Play Online</string>
+    <string name="mode_online_sub">Create or join a live room</string>
+    <string name="mode_ai">vs Smart AI</string>
+    <string name="mode_ai_sub">Challenge royal bots offline</string>
+    <string name="mode_pass_play">Pass &amp; Play</string>
+    <string name="mode_pass_play_sub">Local 2–4 player match</string>
+    <string name="create_room">Create Room</string>
+    <string name="join_room">Join Code</string>
+    <string name="share_code">Share Code</string>
+    <string name="copy_code">Copy Code</string>
+    <string name="start_match">Start Match</string>
+    <string name="add_bot">Add Bot</string>
+    <string name="leave_room">Leave</string>
+    <string name="rematch">Play Again</string>
+    <string name="back_to_lobby">Lobby</string>
+    <string name="roll_dice">Tap to Roll</string>
+    <string name="profile_title">Royal Profile</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="open_rooms">Live Open Rooms</string>
+    <string name="no_open_rooms">No open public rooms right now. Create one and share the code!</string>
+    <string name="no_matches">No matches recorded yet. Roll the dice to start your streak!</string>
+</resources>

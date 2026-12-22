@@ -1,0 +1,252 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validators ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+               'userId', 'displayName', 'gamesPlayed', 'wins', 'captures',
+               'sixesRolled', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'displayName', 'photoUrl', 'gamesPlayed', 'wins',
+               'captures', 'sixesRolled', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 1000000 &&
+             data.wins is int && data.wins >= 0 && data.wins <= 1000000 &&
+             data.captures is int && data.captures >= 0 && data.captures <= 10000000 &&
+             data.sixesRolled is int && data.sixesRolled >= 0 && data.sixesRolled <= 50000000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMatchRecord(data) {
+      return data.keys().hasAll([
+               'mode', 'result', 'rank', 'playerCount', 'captures', 'sixes', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'mode', 'result', 'rank', 'playerCount', 'captures', 'sixes', 'roomCode', 'createdAt'
+             ]) &&
+             data.mode is string && data.mode in ['ONLINE', 'VS_AI', 'PASS_PLAY'] &&
+             data.result is string && data.result in ['WIN', 'LOSS', 'COMPLETED'] &&
+             data.rank is int && data.rank >= 1 && data.rank <= 4 &&
+             data.playerCount is int && data.playerCount >= 2 && data.playerCount <= 4 &&
+             data.captures is int && data.captures >= 0 && data.captures <= 200 &&
+             data.sixes is int && data.sixes >= 0 && data.sixes <= 500 &&
+             (!('roomCode' in data) || (data.roomCode is string && data.roomCode.size() <= 16)) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll([
+               'roomCode', 'hostId', 'status', 'maxPlayers', 'publicRoom',
+               'playerUids', 'playerNames', 'playerColors', 'playerIsBot',
+               'tokens', 'currentTurnIndex', 'diceValue', 'rollSequence',
+               'consecutiveSixes', 'turnPhase', 'winnerColors',
+               'lastEvent', 'lastEmote', 'lastEmoteSender', 'emoteSequence',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'roomCode', 'hostId', 'status', 'maxPlayers', 'publicRoom',
+               'playerUids', 'playerNames', 'playerColors', 'playerIsBot',
+               'tokens', 'currentTurnIndex', 'diceValue', 'rollSequence',
+               'consecutiveSixes', 'turnPhase', 'winnerColors',
+               'lastEvent', 'lastEmote', 'lastEmoteSender', 'emoteSequence',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 12 &&
+             data.hostId is string && data.hostId.size() >= 1 && data.hostId.size() <= 128 &&
+             data.status is string && data.status in ['waiting', 'playing', 'finished'] &&
+             data.maxPlayers is int && data.maxPlayers in [2, 4] &&
+             data.publicRoom is bool &&
+             data.playerUids is list && data.playerUids.size() >= 1 && data.playerUids.size() <= 4 &&
+             data.playerUids[0] is string &&
+             data.playerNames is list && data.playerNames.size() == data.playerUids.size() &&
+             data.playerNames[0] is string &&
+             data.playerColors is list && data.playerColors.size() == data.playerUids.size() &&
+             data.playerColors.hasOnly(['RED', 'GREEN', 'YELLOW', 'BLUE']) &&
+             data.playerIsBot is list && data.playerIsBot.size() == data.playerUids.size() &&
+             data.playerIsBot[0] is bool &&
+             data.tokens is list && data.tokens.size() == 16 &&
+             data.tokens[0] is int &&
+             data.currentTurnIndex is int && data.currentTurnIndex >= 0 && data.currentTurnIndex < data.playerUids.size() &&
+             data.diceValue is int && data.diceValue >= 0 && data.diceValue <= 6 &&
+             data.rollSequence is int && data.rollSequence >= 0 &&
+             data.consecutiveSixes is int && data.consecutiveSixes >= 0 && data.consecutiveSixes <= 3 &&
+             data.turnPhase is string && data.turnPhase in ['roll', 'move'] &&
+             data.winnerColors is list && data.winnerColors.size() <= 4 &&
+             data.winnerColors.hasOnly(['RED', 'GREEN', 'YELLOW', 'BLUE']) &&
+             data.lastEvent is string && data.lastEvent.size() <= 120 &&
+             data.lastEmote is string && data.lastEmote.size() <= 40 &&
+             data.lastEmoteSender is string && data.lastEmoteSender.size() <= 50 &&
+             data.emoteSequence is int && data.emoteSequence >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'photoUrl', 'gamesPlayed', 'wins',
+                         'captures', 'sixesRolled', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // --- /users/{userId}/matches/{matchId} ---
+      match /matches/{matchId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(matchId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(matchId) &&
+                         request.auth.uid == userId &&
+                         isValidMatchRecord(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(matchId) && request.auth.uid == userId;
+      }
+    }
+
+    // --- /rooms/{roomId} ---
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() &&
+                    isValidId(roomId) &&
+                    (
+                      existing().status == 'waiting' ||
+                      existing().publicRoom == true ||
+                      request.auth.uid in existing().playerUids
+                    );
+
+      allow list: if isSignedIn() &&
+                     (
+                       (existing().publicRoom == true && existing().status == 'waiting') ||
+                       request.auth.uid in existing().playerUids
+                     );
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidRoom(incoming()) &&
+                       incoming().roomCode == roomId &&
+                       incoming().hostId == request.auth.uid &&
+                       incoming().status == 'waiting' &&
+                       incoming().playerUids.size() == 1 &&
+                       incoming().playerUids[0] == request.auth.uid &&
+                       incoming().playerIsBot[0] == false &&
+                       incoming().diceValue == 0 &&
+                       incoming().rollSequence == 0 &&
+                       incoming().emoteSequence == 0 &&
+                       incoming().winnerColors.size() == 0;
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidRoom(incoming()) &&
+                       existing().status != 'finished' &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().maxPlayers == existing().maxPlayers &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Join waiting room
+                         (
+                           existing().status == 'waiting' &&
+                           !(request.auth.uid in existing().playerUids) &&
+                           existing().playerUids.size() < existing().maxPlayers &&
+                           request.auth.uid in incoming().playerUids &&
+                           incoming().playerUids.size() == existing().playerUids.size() + 1 &&
+                           incoming().status in ['waiting', 'playing'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'playerUids', 'playerNames', 'playerColors', 'playerIsBot',
+                             'status', 'lastEvent', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: Host starts match / adds bot / toggles public while waiting
+                         (
+                           existing().status == 'waiting' &&
+                           request.auth.uid == existing().hostId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'playerUids', 'playerNames', 'playerColors', 'playerIsBot',
+                             'publicRoom', 'status', 'currentTurnIndex', 'diceValue',
+                             'turnPhase', 'lastEvent', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 3: Gameplay roll / move / turn transition / finish
+                         (
+                           existing().status == 'playing' &&
+                           request.auth.uid in existing().playerUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'tokens', 'currentTurnIndex', 'diceValue', 'rollSequence',
+                             'consecutiveSixes', 'turnPhase', 'winnerColors',
+                             'status', 'lastEvent', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 4: Quick-chat emote
+                         (
+                           request.auth.uid in existing().playerUids &&
+                           incoming().emoteSequence >= existing().emoteSequence &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'lastEmote', 'lastEmoteSender', 'emoteSequence', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 5: Participant leaves or forfeits
+                         (
+                           request.auth.uid in existing().playerUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'playerUids', 'playerNames', 'playerColors', 'playerIsBot',
+                             'status', 'currentTurnIndex', 'lastEvent', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       existing().hostId == request.auth.uid &&
+                       existing().status == 'waiting';
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Player statistics and identity profile scoped to an authenticated Google account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the player." },
+        "displayName": { "type": "string", "description": "Player display name." },
+        "photoUrl": { "type": "string", "description": "Optional Google profile photo URL." },
+        "gamesPlayed": { "type": "integer", "description": "Total completed matches." },
+        "wins": { "type": "integer", "description": "Total matches won." },
+        "captures": { "type": "integer", "description": "Total opponent tokens captured." },
+        "sixesRolled": { "type": "integer", "description": "Total sixes rolled across matches." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "gamesPlayed", "wins", "captures", "sixesRolled", "createdAt", "updatedAt"]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Historical summary of a completed Ludo match for a player.",
+      "type": "object",
+      "properties": {
+        "mode": { "type": "string", "enum": ["ONLINE", "VS_AI", "PASS_PLAY"], "description": "Game mode played." },
+        "result": { "type": "string", "enum": ["WIN", "LOSS", "COMPLETED"], "description": "Match outcome for this user." },
+        "rank": { "type": "integer", "description": "Final placement rank from 1 to 4." },
+        "playerCount": { "type": "integer", "description": "Number of players in match (2 to 4)." },
+        "captures": { "type": "integer", "description": "Captures achieved in the match." },
+        "sixes": { "type": "integer", "description": "Sixes rolled in the match." },
+        "roomCode": { "type": "string", "description": "Optional online room code." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["mode", "result", "rank", "playerCount", "captures", "sixes", "createdAt"]
+    },
+    "GameRoom": {
+      "title": "GameRoom",
+      "description": "Real-time multiplayer Ludo room holding players, tokens, dice state, turn index, and quick emotes.",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "description": "Unique room code matching document ID." },
+        "hostId": { "type": "string", "description": "UID of room creator." },
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"], "description": "Lifecycle status of the room." },
+        "maxPlayers": { "type": "integer", "description": "Maximum players allowed (2 or 4)." },
+        "publicRoom": { "type": "boolean", "description": "Whether room appears in public lobby." },
+        "playerUids": { "type": "array", "description": "Ordered participant UIDs (or BOT_n placeholders when host fills bots)." },
+        "playerNames": { "type": "array", "description": "Ordered display names matching playerUids." },
+        "playerColors": { "type": "array", "description": "Ordered Ludo colors (RED, GREEN, YELLOW, BLUE)." },
+        "playerIsBot": { "type": "array", "description": "Boolean flags indicating bot seats." },
+        "tokens": { "type": "array", "description": "16 integer token progress values (-1 yard, 0..55 path/home, 56 finished)." },
+        "currentTurnIndex": { "type": "integer", "description": "Active index into playerUids (0..3)." },
+        "diceValue": { "type": "integer", "description": "Latest dice face (0..6)." },
+        "rollSequence": { "type": "integer", "description": "Monotonic counter incremented each roll for animation triggers." },
+        "consecutiveSixes": { "type": "integer", "description": "Consecutive sixes rolled in current turn (0..3)." },
+        "turnPhase": { "type": "string", "enum": ["roll", "move"], "description": "Whether current player must roll or move." },
+        "winnerColors": { "type": "array", "description": "Ordered colors that have finished all 4 tokens." },
+        "lastEvent": { "type": "string", "description": "Short human-readable status message." },
+        "lastEmote": { "type": "string", "description": "Latest quick emote text." },
+        "lastEmoteSender": { "type": "string", "description": "Sender name for latest emote." },
+        "emoteSequence": { "type": "integer", "description": "Monotonic counter incremented each emote." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "roomCode", "hostId", "status", "maxPlayers", "publicRoom",
+        "playerUids", "playerNames", "playerColors", "playerIsBot",
+        "tokens", "currentTurnIndex", "diceValue", "rollSequence",
+        "consecutiveSixes", "turnPhase", "winnerColors",
+        "lastEvent", "lastEmote", "lastEmoteSender", "emoteSequence",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated player stats and profile document."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Owner-isolated match history subcollection."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/GameRoom" },
+      "description": "Real-time multiplayer Ludo game rooms."
+    }
+  }
+}
